@@ -19,13 +19,23 @@ function packDirs(name) {
 }
 
 async function packAll() {
-  // `compilePack` reconciles: it deletes every record that is absent from
-  // `_source/`. Refuse before touching a single pack if that would lose data.
+  // `compilePack` reconciles: it deletes every record absent from `_source/` and
+  // rewrites every record present. Refuse before touching a pack if that would
+  // lose work — unless the operator has explicitly accepted that category of loss.
   const freshness = await checkPackFreshness();
   if (!freshness.ok) {
-    console.error(formatReport(freshness));
-    process.exitCode = 1;
-    return;
+    const blocked = freshness.packs.some(
+      (p) => (p.deleted.length && !ACCEPT_DELETIONS) || (p.drifted.length && !ACCEPT_DRIFT),
+    );
+    if (blocked) {
+      console.error(formatReport(freshness, {
+        verbose: VERBOSE,
+        accepted: { drift: ACCEPT_DRIFT, deletions: ACCEPT_DELETIONS },
+      }));
+      process.exitCode = 1;
+      return;
+    }
+    console.warn(formatReport(freshness, { override: true, verbose: VERBOSE }));
   }
 
   for (const name of PACKS) {
@@ -45,10 +55,22 @@ async function unpackAll() {
   }
 }
 
-const command = process.argv[2];
+const args = process.argv.slice(2);
+const command = args[0];
+const ACCEPT_DRIFT = args.includes('--accept-drift');
+const ACCEPT_DELETIONS = args.includes('--accept-deletions');
+const VERBOSE = args.includes('--verbose');
+
 if (command === 'pack') await packAll();
 else if (command === 'unpack') await unpackAll();
 else {
-  console.error('Usage: node tools/packs.mjs pack|unpack');
+  console.error('Usage: node tools/packs.mjs pack [options] | unpack');
+  console.error('');
+  console.error('  pack                          pack _source into the compiled packs');
+  console.error('  unpack                        write the compiled packs back into _source');
+  console.error('');
+  console.error('  pack --accept-drift           pack even though record contents differ');
+  console.error('  pack --accept-deletions       pack even though compiled-only records would be dropped');
+  console.error('  pack --verbose                show the differing field values in the report');
   process.exit(1);
 }

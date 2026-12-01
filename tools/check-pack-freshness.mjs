@@ -4,13 +4,22 @@
  *
  * `compilePack` treats `_source/` as the *complete desired state* of a pack:
  * `compileClassicLevel` deletes every key in the target database that is not
- * present in the source files. Packing is a reconciliation, not an append.
+ * present in the source files, and rewrites every key that is. Packing is a
+ * reconciliation, not an append.
  *
- * So if `_source/` is stale — the usual cause being a Foundry authoring session
- * that was never unpacked before committing — `npm run pack` silently destroys
- * every record that exists only in the compiled pack.
+ * So a stale `_source/` loses work in two distinct ways:
  *
- * This guard compares the two before packing and refuses when work would be lost.
+ *   DELETION  a record exists in the compiled pack but not in `_source`, so
+ *             packing removes it outright
+ *   DRIFT     a record exists in both, but the content differs, so packing
+ *             overwrites the compiled copy with the `_source` one
+ *
+ * The usual cause of both is a Foundry authoring session that was never unpacked
+ * before committing. This guard detects both, names the fields that differ, and
+ * refuses to pack unless the operator explicitly accepts the loss.
+ *
+ * Drift is found by hashing each document with volatile bookkeeping removed, then
+ * diffing structurally to report which fields differ.
  *
  * The compiled database is never opened in place: it is copied to a temporary
  * directory first, because opening a LevelDB rotates its MANIFEST and appends WAL
@@ -18,12 +27,14 @@
  *
  * Usage:
  *   node tools/check-pack-freshness.mjs                check the repo's packs
+ *   node tools/check-pack-freshness.mjs --verbose      show field values side by side
  *   node tools/check-pack-freshness.mjs --root <dir>   check a different tree
  *
- * Exit codes: 0 fresh (safe to pack), 1 stale (packing would delete records), 2 error.
+ * Exit codes: 0 fresh (safe to pack), 1 work would be lost, 2 error.
  */
 
 import { readFileSync, readdirSync, existsSync, cpSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,10 +43,112 @@ import { extractPack } from '@foundryvtt/foundryvtt-cli';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_PACKS = ['disciplines', 'features', 'species'];
 
-/** Read `<dir>/*.json` into a Map of storage key -> display name. */
-function readKeys(dir) {
-  const keys = new Map();
-  if (!existsSync(dir)) return keys;
+/**
+ * Fields excluded from comparison. `_stats` is rewritten on every import/export
+ * (createdTime, modifiedTime, lastModifiedBy, systemVersion, coreVersion …) and
+ * `_key` is the storage key, already used for matching. Neither is content.
+ */
+const VOLATILE_FIELDS = ['_stats', '_key'];
+
+/** Stop reporting after this many differing fields per record. */
+const MAX_FIELDS = 25;
+
+/** Value preview lengths. Verbose is bounded too — never dump unbounded HTML. */
+const PREVIEW_DEFAULT = 48;
+const PREVIEW_VERBOSE = 400;
+
+/* -------------------------------------------- */
+/*  Comparison                                  */
+/* -------------------------------------------- */
+
+/** Deterministic JSON: sorted keys at every level, so key order never matters. */
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** Content hash of a document, ignoring volatile bookkeeping. */
+function hashDoc(doc) {
+  const clone = structuredClone(doc);
+  for (const field of VOLATILE_FIELDS) delete clone[field];
+  return createHash('sha256').update(canonical(clone)).digest('hex').slice(0, 16);
+}
+
+function typeOf(value) {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+}
+
+/**
+ * Collect the leaf paths where two documents differ.
+ * Bounded by MAX_FIELDS so a wholesale rewrite cannot flood the terminal.
+ */
+function deepDiff(a, b, prefix, out) {
+  if (out.length >= MAX_FIELDS) return;
+
+  const ta = typeOf(a);
+  const tb = typeOf(b);
+  if (ta !== tb) {
+    out.push({ path: prefix || '(root)', source: a, pack: b });
+    return;
+  }
+
+  if (ta === 'object') {
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+    for (const key of keys) {
+      if (prefix === '' && VOLATILE_FIELDS.includes(key)) continue;
+      deepDiff(a[key], b[key], prefix ? `${prefix}.${key}` : key, out);
+      if (out.length >= MAX_FIELDS) return;
+    }
+    return;
+  }
+
+  if (ta === 'array') {
+    if (a.length !== b.length) {
+      out.push({ path: `${prefix}.length`, source: a.length, pack: b.length });
+      return;
+    }
+    for (let i = 0; i < a.length; i++) {
+      deepDiff(a[i], b[i], `${prefix}[${i}]`, out);
+      if (out.length >= MAX_FIELDS) return;
+    }
+    return;
+  }
+
+  if (a !== b) out.push({ path: prefix || '(root)', source: a, pack: b });
+}
+
+/** Single-line, length-capped rendering of a value. */
+function renderValue(value, max) {
+  if (value === undefined) return '(absent)';
+  let text;
+  try {
+    text = JSON.stringify(value);
+  } catch {
+    text = String(value);
+  }
+  if (text === undefined) text = String(value);
+  const oneLine = text.replace(/\s+/g, ' ');
+  if (oneLine.length <= max) return oneLine;
+  return `${oneLine.slice(0, max)}… (${text.length} chars)`;
+}
+
+/* -------------------------------------------- */
+/*  Reading packs                               */
+/* -------------------------------------------- */
+
+/**
+ * Read `<dir>/*.json` into a Map of storage key -> { name, hash, doc, file }.
+ * Folders are included: `compilePack` reconciles those too.
+ */
+function readDocs(dir) {
+  const docs = new Map();
+  if (!existsSync(dir)) return docs;
   for (const file of readdirSync(dir)) {
     if (!file.endsWith('.json')) continue;
     let doc;
@@ -47,16 +160,16 @@ function readKeys(dir) {
     const key = typeof doc._key === 'string' && doc._key
       ? doc._key
       : (doc._id ? `!items!${doc._id}` : null);
-    if (key) keys.set(key, doc.name ?? '(unnamed)');
+    if (key) docs.set(key, { name: doc.name ?? '(unnamed)', hash: hashDoc(doc), doc, file });
   }
-  return keys;
+  return docs;
 }
 
 /**
- * Keys currently stored in a compiled LevelDB pack, read from a throwaway copy.
+ * Documents currently stored in a compiled LevelDB pack, read from a throwaway copy.
  * Returns null when the pack has no database yet (nothing to lose).
  */
-async function readCompiledKeys(packDir, name) {
+async function readCompiledDocs(packDir, name) {
   if (!existsSync(path.join(packDir, 'CURRENT'))) return null;
 
   const work = mkdtempSync(path.join(tmpdir(), `mofan-packcheck-${name}-`));
@@ -66,11 +179,15 @@ async function readCompiledKeys(packDir, name) {
     cpSync(packDir, copy, { recursive: true });
     mkdirSync(out, { recursive: true });
     await extractPack(copy, out, { log: false, omitVolatile: true });
-    return readKeys(out);
+    return readDocs(out);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
+
+/* -------------------------------------------- */
+/*  Check                                       */
+/* -------------------------------------------- */
 
 /**
  * Compare `_source/` against the compiled pack for every pack.
@@ -84,59 +201,129 @@ export async function checkPackFreshness({ root = ROOT, packs = DEFAULT_PACKS } 
     const sourceDir = path.join(packDir, '_source');
 
     if (!existsSync(sourceDir)) {
-      results.push({ name, status: 'no-source', atRisk: [] });
+      results.push({ name, status: 'no-source', deleted: [], drifted: [] });
       continue;
     }
 
-    const sourceKeys = readKeys(sourceDir);
-    const compiledKeys = await readCompiledKeys(packDir, name);
+    const sourceDocs = readDocs(sourceDir);
+    const compiledDocs = await readCompiledDocs(packDir, name);
 
-    if (!compiledKeys) {
-      results.push({ name, status: 'no-database', sourceCount: sourceKeys.size, atRisk: [] });
+    if (!compiledDocs) {
+      results.push({ name, status: 'no-database', sourceCount: sourceDocs.size, deleted: [], drifted: [] });
       continue;
     }
 
-    // Records present in the compiled pack but absent from _source: packing
-    // would delete these.
-    const atRisk = [...compiledKeys]
-      .filter(([key]) => !sourceKeys.has(key))
-      .map(([key, label]) => ({ key, label }));
+    // In the compiled pack, absent from _source: packing would delete these.
+    const deleted = [...compiledDocs]
+      .filter(([key]) => !sourceDocs.has(key))
+      .map(([key, d]) => ({ key, label: d.name }));
 
-    // Records in _source with no counterpart in the pack: these are additions,
-    // which packing handles correctly. Informational only.
-    const pending = [...sourceKeys].filter(([key]) => !compiledKeys.has(key)).length;
+    // In both, different content: packing overwrites the compiled copy.
+    const drifted = [...compiledDocs]
+      .filter(([key, d]) => sourceDocs.has(key) && sourceDocs.get(key).hash !== d.hash)
+      .map(([key, d]) => {
+        const source = sourceDocs.get(key);
+        const fields = [];
+        deepDiff(source.doc, d.doc, '', fields);
+        return { key, label: d.name, file: source.file, fields };
+      });
+
+    // In _source, absent from the pack: an addition, which packing handles correctly.
+    const pending = [...sourceDocs].filter(([key]) => !compiledDocs.has(key)).length;
 
     results.push({
       name,
-      status: atRisk.length ? 'stale' : 'fresh',
-      sourceCount: sourceKeys.size,
-      packCount: compiledKeys.size,
+      status: deleted.length || drifted.length ? 'stale' : 'fresh',
+      sourceCount: sourceDocs.size,
+      packCount: compiledDocs.size,
       pending,
-      atRisk,
+      deleted,
+      drifted,
     });
   }
 
-  return { ok: results.every((r) => r.atRisk.length === 0), packs: results };
+  return {
+    ok: results.every((r) => r.deleted.length === 0 && r.drifted.length === 0),
+    packs: results,
+  };
 }
 
-/** Human-readable report for a failed check. */
-export function formatReport(report) {
-  const lines = ['✖ pack freshness check failed — refusing to pack', ''];
+/* -------------------------------------------- */
+/*  Reporting                                   */
+/* -------------------------------------------- */
+
+/**
+ * Human-readable report.
+ * @param {object} report                 result of checkPackFreshness()
+ * @param {object} [options]
+ * @param {boolean} [options.override]    true when the loss has been accepted
+ * @param {boolean} [options.verbose]     show field values, not just paths
+ */
+export function formatReport(report, { override = false, verbose = false, accepted = {} } = {}) {
+  const lines = [
+    override
+      ? '⚠ accepted — packing anyway. The following work will be DISCARDED:'
+      : '✖ pack freshness check failed — refusing to pack',
+    '',
+  ];
+  const max = verbose ? PREVIEW_VERBOSE : PREVIEW_DEFAULT;
   let any = false;
 
   for (const p of report.packs) {
-    if (!p.atRisk.length) continue;
+    if (!p.deleted.length && !p.drifted.length) continue;
     any = true;
     lines.push(`  ${p.name}/`);
     lines.push(`    _source has ${p.sourceCount} record(s); the compiled pack has ${p.packCount}`);
-    lines.push(`    packing would DELETE ${p.atRisk.length} record(s):`);
-    for (const r of p.atRisk) lines.push(`      ${r.key}  "${r.label}"`);
+
+    if (p.deleted.length) {
+      lines.push(`    ${accepted.deletions ? 'accepted — will DROP' : 'packing would DELETE'} ${p.deleted.length} record(s):`);
+      for (const r of p.deleted) lines.push(`      ${r.key}  "${r.label}"`);
+    }
+
+    if (p.drifted.length) {
+      if (accepted.drift) {
+        lines.push(`    accepted — ${p.drifted.length} record(s) will be overwritten with the _source copy:`);
+      } else {
+        lines.push(`    content differs for ${p.drifted.length} record(s)`);
+        lines.push('    (packing overwrites the compiled copy with the _source copy):');
+      }
+      for (const r of p.drifted) {
+        lines.push('');
+        lines.push(`      ${r.key}  "${r.label}"`);
+        if (r.file) lines.push(`        packs/${p.name}/_source/${r.file}`);
+        for (const f of r.fields) {
+          if (verbose) {
+            lines.push(`        ${f.path}`);
+            lines.push(`          _source  ${renderValue(f.source, max)}`);
+            lines.push(`          pack     ${renderValue(f.pack, max)}`);
+          } else {
+            lines.push(
+              `        ${f.path.padEnd(28)}  _source ${renderValue(f.source, max)}` +
+              `  |  pack ${renderValue(f.pack, max)}`,
+            );
+          }
+        }
+        if (r.fields.length >= MAX_FIELDS) {
+          lines.push(`        … further differences not listed (limit ${MAX_FIELDS})`);
+        }
+      }
+    }
+
     lines.push('');
   }
 
   if (!any) lines.push('  (no packs reported a risk)');
 
-  lines.push('  Run `npm run unpack` first, then pack.');
+  if (!override) {
+    lines.push('  Resolve by doing one of:');
+    lines.push("    npm run unpack                             take the compiled pack's version");
+    lines.push('    npm run pack -- --accept-drift             keep _source, overwrite compiled copies');
+    lines.push('    npm run pack -- --accept-deletions         keep _source, drop compiled-only records');
+    if (!verbose) lines.push('  Re-run with --verbose to see the differing field values.');
+  } else {
+    lines.push('  Packing `_source` as written. The compiled copies listed above are gone once this completes.');
+  }
+
   return lines.join('\n');
 }
 
@@ -151,8 +338,10 @@ export function formatSummary(report) {
 
 /* CLI entry point */
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const rootFlag = process.argv.indexOf('--root');
-  const root = rootFlag === -1 ? ROOT : path.resolve(process.argv[rootFlag + 1] ?? '');
+  const argv = process.argv.slice(2);
+  const verbose = argv.includes('--verbose');
+  const rootFlag = argv.indexOf('--root');
+  const root = rootFlag === -1 ? ROOT : path.resolve(argv[rootFlag + 1] ?? '');
 
   try {
     const report = await checkPackFreshness({ root });
@@ -160,7 +349,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.log(formatSummary(report));
       process.exitCode = 0;
     } else {
-      console.log(formatReport(report));
+      console.log(formatReport(report, { verbose }));
       process.exitCode = 1;
     }
   } catch (err) {
