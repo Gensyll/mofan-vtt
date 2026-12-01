@@ -7,6 +7,7 @@
     "watch": "sass src/scss/mofan-vtt.scss css/mofan-vtt.css --style=expanded --source-map --watch",
     "pack": "node tools/packs.mjs pack",
     "unpack": "node tools/packs.mjs unpack",
+    "restore": "node tools/packs.mjs restore",
     "validate": "node tools/validate-packs.mjs"
   },
   "browserslist": [

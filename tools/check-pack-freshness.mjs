@@ -190,6 +190,21 @@ async function readCompiledDocs(packDir, name) {
 /* -------------------------------------------- */
 
 /**
+ * Open a compiled pack directory in a throwaway copy and report whether it can be
+ * read at all. Used to vet an archive before restoring it over a live pack.
+ * @returns {Promise<{ok: boolean, count?: number, error?: string}>}
+ */
+export async function probeCompiledPack(dir, name = 'probe') {
+  try {
+    const docs = await readCompiledDocs(dir, name);
+    if (!docs) return { ok: false, error: 'no database (CURRENT is missing)' };
+    return { ok: true, count: docs.size };
+  } catch (err) {
+    return { ok: false, error: err?.message ?? String(err) };
+  }
+}
+
+/**
  * Compare `_source/` against the compiled pack for every pack.
  * @returns {Promise<{ok: boolean, packs: Array<object>}>}
  */
