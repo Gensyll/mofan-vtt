@@ -13,12 +13,12 @@
     "hpBonus": 10,
     "innateFeatures": [
       {
-        "uuid": "Item.G33j7qLpeqkR6YxA",
-        "name": "Large & In Charge"
+        "uuid": "Compendium.mofan-vtt.features.Item.937kfPN9WWcouwOp",
+        "name": "Elementally Infused"
       },
       {
-        "uuid": "Item.1GMcQgTYzpad4ro2",
-        "name": "Elementally Infused"
+        "uuid": "Compendium.mofan-vtt.features.Item.LKwtt7Pdfj6WLdjf",
+        "name": "Large & In Charge"
       }
     ],
     "sourceUuid": ""
@@ -38,7 +38,7 @@
     "systemId": "mofan-vtt",
     "systemVersion": "0.2.0",
     "createdTime": 1787375655810,
-    "modifiedTime": 1787375655810,
+    "modifiedTime": 1796142030545,
     "lastModifiedBy": "LktWwO8XRnTEZHDd"
   },
   "_id": "fJj1q7vx2kx3LYaN",

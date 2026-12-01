@@ -1,0 +1,42 @@
+{
+  "name": "Pistolero",
+  "type": "discipline",
+  "img": "icons/svg/item-bag.svg",
+  "system": {
+    "description": "",
+    "traits": [
+      "advanced"
+    ],
+    "healthScaling": 2,
+    "prerequisites": [
+      {
+        "level": 4,
+        "uuid": "Compendium.mofan-vtt.disciplines.Item.okyu2gkUnk5HNeFQ",
+        "name": "Pistol Training"
+      }
+    ],
+    "level": 0,
+    "sourceUuid": ""
+  },
+  "effects": [],
+  "folder": null,
+  "ownership": {
+    "default": 0,
+    "LktWwO8XRnTEZHDd": 3
+  },
+  "flags": {},
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "exportSource": null,
+    "coreVersion": "13.351",
+    "systemId": "mofan-vtt",
+    "systemVersion": "0.2.0",
+    "createdTime": 1796141780243,
+    "modifiedTime": 1796147034763,
+    "lastModifiedBy": "LktWwO8XRnTEZHDd"
+  },
+  "_id": "8SQFGKmg4jDG39qo",
+  "sort": 0,
+  "_key": "!items!8SQFGKmg4jDG39qo"
+}

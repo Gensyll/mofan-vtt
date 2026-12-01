@@ -1,0 +1,34 @@
+{
+  "folder": "v9QUNdOckNIBuhny",
+  "name": "Pistol Marksmanship (I)",
+  "type": "feature",
+  "img": "icons/svg/item-bag.svg",
+  "system": {
+    "description": "",
+    "traits": [],
+    "apCost": 0,
+    "sourceUuid": "",
+    "parentDiscipline": "Compendium.mofan-vtt.disciplines.Item.8SQFGKmg4jDG39qo",
+    "unlockLevel": 1
+  },
+  "effects": [],
+  "ownership": {
+    "default": 0,
+    "LktWwO8XRnTEZHDd": 3
+  },
+  "flags": {},
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "exportSource": null,
+    "coreVersion": "13.351",
+    "systemId": "mofan-vtt",
+    "systemVersion": "0.2.0",
+    "createdTime": 1796142004142,
+    "modifiedTime": 1796142004142,
+    "lastModifiedBy": "LktWwO8XRnTEZHDd"
+  },
+  "_id": "N1wEeJT30d0DHQqk",
+  "sort": 0,
+  "_key": "!items!N1wEeJT30d0DHQqk"
+}
