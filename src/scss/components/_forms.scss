@@ -1,3 +1,7 @@
+@use '../utils/colors' as *;
+@use '../utils/typography' as *;
+
+@mixin mofan-forms {
 .item-form {
   font-family: $font-primary;
 }
@@ -129,4 +133,5 @@
   .tox-edit-area {
     padding: 0 8px;
   }
+}
 }

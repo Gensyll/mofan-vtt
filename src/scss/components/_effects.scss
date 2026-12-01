@@ -1,3 +1,7 @@
+@use '../utils/colors' as *;
+@use '../utils/variables' as *;
+
+@mixin mofan-effects {
 // Section Header
 .effects-header {
   height: 28px;
@@ -132,4 +136,6 @@
   .effect-controls {
     border: none;
   }
+}
+
 }

@@ -1,23 +1,31 @@
+// Utilities and globals. Load order here is the CSS emit order, so it matches the
+// old @import cascade: colours, then the global rules.
+@use 'utils/typography' as *;
+@use 'utils/colors' as *;
+@use 'utils/mixins' as *;
+@use 'utils/variables' as *;
+
+/* Global styles */
+@use 'global/window' as *;
+@use 'global/grid' as *;
+@use 'global/flex' as *;
+
+// Sheet components. These are mixins, not rules — included inside .mofan-vtt below
+// so they stay scoped to the sheet.
+@use 'components/forms' as *;
+@use 'components/resource' as *;
+@use 'components/items' as *;
+@use 'components/effects' as *;
+
 // Add custom fonts by visiting and search https://fonts.google.com
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
 
-// Import utilities.
-@import 'utils/typography';
-@import 'utils/colors';
-@import 'utils/mixins';
-@import 'utils/variables';
-
-/* Global styles */
-@import 'global/window';
-@import 'global/grid';
-@import 'global/flex';
-
 /* Styles limited to mofan-vtt sheets */
 .mofan-vtt {
-  @import 'components/forms';
-  @import 'components/resource';
-  @import 'components/items';
-  @import 'components/effects';
+  @include mofan-forms;
+  @include mofan-resource;
+  @include mofan-items;
+  @include mofan-effects;
 
   // Item sheets use a fixed Application height; allow the body to scroll
   // when Attributes content (e.g. prerequisites) grows past that height.
