@@ -1,0 +1,36 @@
+{
+  "name": "Pistol Training",
+  "type": "discipline",
+  "img": "icons/svg/item-bag.svg",
+  "system": {
+    "description": "<p>\"Well, well, well… Lucky for you, I *can* hit the broad side of a barn.\"</p>",
+    "traits": [
+      "basic"
+    ],
+    "healthScaling": 2,
+    "prerequisites": [],
+    "level": 0,
+    "sourceUuid": ""
+  },
+  "effects": [],
+  "folder": null,
+  "ownership": {
+    "default": 0,
+    "LktWwO8XRnTEZHDd": 3
+  },
+  "flags": {},
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "exportSource": null,
+    "coreVersion": "13.351",
+    "systemId": "mofan-vtt",
+    "systemVersion": "0.2.0",
+    "createdTime": 1796141779426,
+    "modifiedTime": 1796141779426,
+    "lastModifiedBy": "LktWwO8XRnTEZHDd"
+  },
+  "_id": "okyu2gkUnk5HNeFQ",
+  "sort": 0,
+  "_key": "!items!okyu2gkUnk5HNeFQ"
+}

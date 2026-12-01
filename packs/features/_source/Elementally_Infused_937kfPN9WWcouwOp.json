@@ -1,0 +1,32 @@
+{
+  "name": "Elementally Infused",
+  "type": "innateFeature",
+  "img": "icons/svg/item-bag.svg",
+  "system": {
+    "description": "<p>Choose one element. Your melee attacks are infused with this damage. You can choose to not infuse an attack for the purpose of avoiding resistances.</p>",
+    "traits": [],
+    "apCost": 0,
+    "sourceUuid": ""
+  },
+  "effects": [],
+  "folder": "z3YnPTaqQbUrTqmd",
+  "ownership": {
+    "default": 0,
+    "LktWwO8XRnTEZHDd": 3
+  },
+  "flags": {},
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "exportSource": null,
+    "coreVersion": "13.351",
+    "systemId": "mofan-vtt",
+    "systemVersion": "0.2.0",
+    "createdTime": 1796141979931,
+    "modifiedTime": 1796141979931,
+    "lastModifiedBy": "LktWwO8XRnTEZHDd"
+  },
+  "_id": "937kfPN9WWcouwOp",
+  "sort": 0,
+  "_key": "!items!937kfPN9WWcouwOp"
+}

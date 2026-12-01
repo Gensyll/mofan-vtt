@@ -18,16 +18,37 @@ System content lives in three Item packs under a **MoFan** folder in the Compend
 - **Features** (`feature` and `innateFeature` items)
 - **Species** (`species` items)
 
-JSON under `packs/<name>/_source/` is the source of truth in git. Compiled LevelDB in `packs/<name>/` is generated for Foundry and is not committed.
+### Where the content actually lives
 
-After `npm install`:
+`packs/<name>/_source/*.json` is the **source of truth** in git, and the only part of `packs/` that is tracked.
 
-1. `npm run pack` — compile JSON into LevelDB so Foundry can load the packs
-2. Reload the world
-3. Author in Foundry (unlock the pack, create or edit items), then `npm run unpack` to write JSON back
-4. Or edit JSON in `_source` and run `npm run pack` again
+`packs/<name>/` itself is a LevelDB database that Foundry opens at runtime. It is generated output: `npm run pack` builds it from `_source`, and it is gitignored. Three consequences worth knowing:
 
-When linking a species innate Feature or a Feature's parent Discipline, use the packed UUID: `Compendium.mofan-vtt.<pack>.Item.<id>`.
+- **`npm run pack` never produces a diff you can review.** The database is derived; the reviewable change is always the `_source` edit. That is intentional.
+- A fresh clone has **no** compiled packs, so the Compendium sidebar stays empty until one is built.
+- You never need to commit anything under `packs/<name>/` except `_source/`.
+
+### Installing
+
+- **From Foundry** (the manifest URL): you receive a packaged release that already contains the compiled packs. Nothing to do.
+- **From a clone of this repository**: run `npm install`, then `npm run pack` before Foundry can see the packs. Re-run `npm run pack` after any change under `_source/`.
+
+> Until the release workflow exists, `system.json` points `download` at a branch archive, which carries no compiled packs. Installing straight from Foundry therefore currently needs the local build step as well.
+
+### Authoring
+
+1. `npm run unpack` — write the compiled packs back into `_source/` so the two agree
+2. Author in Foundry (unlock the pack, create or edit items), then `npm run unpack` again to write the changes back to JSON
+3. Or edit `_source/` directly and run `npm run pack` to rebuild
+
+**Always unpack before you pack.** `npm run pack` treats `_source/` as the complete desired state — it deletes any record that is not in `_source/`, and overwrites the ones that are. Packing a stale `_source/` silently destroys work authored in Foundry. Packing checks this first and refuses, naming exactly what it would lose, unless you pass `--accept-drift` or `--accept-deletions`.
+
+### Checks
+
+- `npm run validate` — every cross-reference inside a pack must be a fully qualified `Compendium.mofan-vtt.<pack>.Item.<id>`. A bare `Item.<id>` resolves only inside the world that authored it and fails silently everywhere else.
+- `node tools/check-pack-freshness.mjs` — compares `_source/` against the compiled packs and reports records that would be deleted or overwritten. Add `--verbose` to see the differing field values.
+
+When linking a species innate Feature or a Feature's parent Discipline, use the packed UUID `Compendium.mofan-vtt.<pack>.Item.<id>`. Drop items from the **compendium**, not from the world Items directory — dragging a world copy records the world-local `Item.<id>` form, which breaks on every other install.
 
 Edits made only inside Foundry to system packs are overwritten when the system updates. Keep changes in the JSON sources. See the [Content Packaging Guide](https://foundryvtt.com/article/packaging-guide/).
 

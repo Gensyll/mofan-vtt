@@ -1,0 +1,36 @@
+{
+  "name": "Distance Shot (II)",
+  "type": "feature",
+  "img": "icons/svg/item-bag.svg",
+  "system": {
+    "description": "",
+    "parentDiscipline": "Compendium.mofan-vtt.disciplines.Item.xg0uc14daeVTUS6J",
+    "traits": [
+      "combat"
+    ],
+    "apCost": 2,
+    "unlockLevel": 10,
+    "sourceUuid": ""
+  },
+  "effects": [],
+  "folder": "v9QUNdOckNIBuhny",
+  "ownership": {
+    "default": 0,
+    "LktWwO8XRnTEZHDd": 3
+  },
+  "flags": {},
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "exportSource": null,
+    "coreVersion": "13.351",
+    "systemId": "mofan-vtt",
+    "systemVersion": "0.2.0",
+    "createdTime": 1796141970480,
+    "modifiedTime": 1796141970491,
+    "lastModifiedBy": "LktWwO8XRnTEZHDd"
+  },
+  "_id": "5VLO0z5xOr5I9ryt",
+  "sort": 100000,
+  "_key": "!items!5VLO0z5xOr5I9ryt"
+}

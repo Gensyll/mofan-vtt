@@ -12,13 +12,10 @@ jsconfig.json
 foundry
 foundry-config.yaml
 
-# Generated LevelDB pack data (recreate with npm run pack)
-packs/**/CURRENT
-packs/**/*.mdb
-packs/**/LOCK
-packs/**/LOG*
-packs/**/MANIFEST-*
-packs/**/*.log
+# Compiled compendium packs are generated output (`npm run pack` rebuilds them).
+# Only the JSON sources in _source/ are tracked; Foundry's LevelDB is derived.
+packs/*/*
+!packs/*/_source/
 
 # Boilerplate
 build/

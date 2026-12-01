@@ -1,1 +1,12 @@
-/** binary
+# Compiled LevelDB pack artifacts — opaque, never diffed.
+*.ldb    binary
+*.mdb    binary
+CURRENT  binary
+MANIFEST-* binary
+LOCK     binary
+LOG*     binary
+*.log    binary
+
+# Compendium sources are plain JSON and must diff normally so changes can be
+# reviewed in the SCM view. Keep this after the binary rules.
+*.json   text
