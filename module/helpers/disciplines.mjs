@@ -113,13 +113,20 @@ export async function findFeaturesForDiscipline(sourceUuid) {
   const consider = (item) => {
     if (!item || item.type !== 'feature') return;
     if (item.system?.parentDiscipline !== sourceUuid) return;
-    if (seen.has(item.uuid)) return;
-    seen.add(item.uuid);
+
+    // One logical feature can exist twice: as a compendium document and as a world
+    // copy dragged out of it. They differ by `uuid` but share an identity — the
+    // world copy carries the compendium uuid in `system.sourceUuid`. Dedupe on the
+    // whole identity set, or both copies become two separate templates and the
+    // actor gets two of every feature.
+    const identities = getItemIdentityUuids(item);
+    if ([...identities].some((uuid) => seen.has(uuid))) return;
+    for (const uuid of identities) seen.add(uuid);
     results.push(item);
   };
 
-  for (const item of game.items) consider(item);
-
+  // Compendium first: the packed copy is canonical and its uuid is stable across
+  // worlds, so a world copy is the one that gets skipped.
   for (const pack of game.packs) {
     if (pack.documentName !== 'Item') continue;
     try {
@@ -133,6 +140,8 @@ export async function findFeaturesForDiscipline(sourceUuid) {
       );
     }
   }
+
+  for (const item of game.items) consider(item);
 
   return results;
 }
