@@ -34,7 +34,11 @@ export class MofanActor extends Actor {
   prepareDerivedData() {
     const healthBase = CONFIG.MOFAN.healthBase ?? 10;
     const speciesBonus = getSpeciesHpBonus(this);
-    const assignedFor = Number(this._source.system.abilities?.for?.value) || 0;
+    // Read the prepared value, not `_source`. Active Effects are applied during
+    // prepareEmbeddedDocuments, before this runs, and they write to `system`;
+    // `_source` is the raw stored data and would ignore any effect that raises or
+    // lowers Fortitude, and therefore max HP with it.
+    const assignedFor = Number(this.system.abilities?.for?.value) || 0;
     const speciesFor = getSpeciesAbilityModifiers(this).for ?? 0;
     const fortitude = assignedFor + speciesFor;
     const disciplineBonus = calculateDisciplineHealthBonus(this);
