@@ -43,6 +43,8 @@ System content lives in three Item packs under a **MoFan** folder in the Compend
 
 **Always unpack before you pack.** `npm run pack` treats `_source/` as the complete desired state — it deletes any record that is not in `_source/`, and overwrites the ones that are. Packing a stale `_source/` silently destroys work authored in Foundry. Packing checks this first and refuses, naming exactly what it would lose, unless you pass `--accept-drift` or `--accept-deletions`.
 
+If a compiled pack cannot be opened at all — a table missing from its manifest, or an interrupted write — packing refuses as well, because there is nothing to compare against. `npm run pack -- --rebuild` moves that pack's compiled data to `.pack-backups/` (gitignored) and rebuilds it from `_source/`. Nothing is deleted, so a rebuild that turns out to have been unnecessary is recoverable.
+
 ### Checks
 
 - `npm run validate` — every cross-reference inside a pack must be a fully qualified `Compendium.mofan-vtt.<pack>.Item.<id>`. A bare `Item.<id>` resolves only inside the world that authored it and fails silently everywhere else.

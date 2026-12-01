@@ -206,7 +206,29 @@ export async function checkPackFreshness({ root = ROOT, packs = DEFAULT_PACKS } 
     }
 
     const sourceDocs = readDocs(sourceDir);
-    const compiledDocs = await readCompiledDocs(packDir, name);
+    let compiledDocs = null;
+    let openError = null;
+    try {
+      compiledDocs = await readCompiledDocs(packDir, name);
+    } catch (err) {
+      openError = err?.message ?? String(err);
+    }
+
+    if (openError) {
+      // The database exists but cannot be read: a table missing from the manifest,
+      // an interrupted compaction, or a lock held by a running Foundry. Nothing in
+      // it is recoverable, but it also cannot be compared, so this refuses by
+      // default rather than silently rebuilding over something that might be fine.
+      results.push({
+        name,
+        status: 'unreadable',
+        error: openError,
+        sourceCount: sourceDocs.size,
+        deleted: [],
+        drifted: [],
+      });
+      continue;
+    }
 
     if (!compiledDocs) {
       results.push({ name, status: 'no-database', sourceCount: sourceDocs.size, deleted: [], drifted: [] });
@@ -243,7 +265,9 @@ export async function checkPackFreshness({ root = ROOT, packs = DEFAULT_PACKS } 
   }
 
   return {
-    ok: results.every((r) => r.deleted.length === 0 && r.drifted.length === 0),
+    ok: results.every(
+      (r) => r.deleted.length === 0 && r.drifted.length === 0 && r.status !== 'unreadable',
+    ),
     packs: results,
   };
 }
@@ -270,10 +294,16 @@ export function formatReport(report, { override = false, verbose = false, accept
   let any = false;
 
   for (const p of report.packs) {
-    if (!p.deleted.length && !p.drifted.length) continue;
+    if (!p.deleted.length && !p.drifted.length && p.status !== 'unreadable') continue;
     any = true;
     lines.push(`  ${p.name}/`);
-    lines.push(`    _source has ${p.sourceCount} record(s); the compiled pack has ${p.packCount}`);
+    lines.push(`    _source has ${p.sourceCount} record(s); the compiled pack has ${p.packCount ?? '?'}`);
+
+    if (p.status === 'unreadable') {
+      lines.push(`    the compiled pack cannot be opened: ${p.error}`);
+      lines.push('    Nothing in it can be read, so it cannot be compared against _source.');
+      lines.push('    Rebuilding it from _source replaces it: npm run pack -- --rebuild');
+    }
 
     if (p.deleted.length) {
       lines.push(`    ${accepted.deletions ? 'accepted — will DROP' : 'packing would DELETE'} ${p.deleted.length} record(s):`);
@@ -319,7 +349,10 @@ export function formatReport(report, { override = false, verbose = false, accept
     lines.push("    npm run unpack                             take the compiled pack's version");
     lines.push('    npm run pack -- --accept-drift             keep _source, overwrite compiled copies');
     lines.push('    npm run pack -- --accept-deletions         keep _source, drop compiled-only records');
-    if (!verbose) lines.push('  Re-run with --verbose to see the differing field values.');
+    lines.push('    npm run pack -- --rebuild                  discard an unreadable compiled pack and rebuild it');
+    if (!verbose && report.packs.some((p) => p.drifted.length)) {
+      lines.push('  Re-run with --verbose to see the differing field values.');
+    }
   } else {
     lines.push('  Packing `_source` as written. The compiled copies listed above are gone once this completes.');
   }

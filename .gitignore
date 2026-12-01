@@ -17,5 +17,8 @@ foundry-config.yaml
 packs/*/*
 !packs/*/_source/
 
+# Compiled packs moved aside by `npm run pack -- --rebuild`, kept for recovery.
+.pack-backups/
+
 # Boilerplate
 build/
