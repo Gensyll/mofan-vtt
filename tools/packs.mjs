@@ -6,6 +6,7 @@ import { compilePack, extractPack } from '@foundryvtt/foundryvtt-cli';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkPackFreshness, formatReport } from './check-pack-freshness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PACKS = ['disciplines', 'features', 'species'];
@@ -18,6 +19,15 @@ function packDirs(name) {
 }
 
 async function packAll() {
+  // `compilePack` reconciles: it deletes every record that is absent from
+  // `_source/`. Refuse before touching a single pack if that would lose data.
+  const freshness = await checkPackFreshness();
+  if (!freshness.ok) {
+    console.error(formatReport(freshness));
+    process.exitCode = 1;
+    return;
+  }
+
   for (const name of PACKS) {
     const { source, compiled } = packDirs(name);
     await mkdir(source, { recursive: true });
