@@ -52,14 +52,17 @@
       />
     </div>
     <div class='resource'>
-      <label class='resource-label'>{{localize 'MOFAN.Item.Feature.FIELDS.homebrew.label'}}</label>
+      <label
+        class='resource-label'
+        title='{{localize "MOFAN.Item.Feature.FIELDS.homebrew.hint"}}'
+      >{{localize 'MOFAN.Item.Feature.FIELDS.homebrew.label'}}</label>
       <input
         type='checkbox'
         name='system.homebrew'
+        title='{{localize "MOFAN.Item.Feature.FIELDS.homebrew.hint"}}'
         {{checked system.homebrew}}
         {{#unless editable}}disabled{{/unless}}
       />
-      <p class='hint'>{{localize 'MOFAN.Item.Feature.FIELDS.homebrew.hint'}}</p>
     </div>
   </div>
 
