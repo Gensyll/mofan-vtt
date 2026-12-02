@@ -33,8 +33,6 @@ System content lives in three Item packs under a **MoFan** folder in the Compend
 - **From Foundry** (the manifest URL): you receive a packaged release that already contains the compiled packs. Nothing to do.
 - **From a clone of this repository**: run `npm install`, then `npm run pack` before Foundry can see the packs. Re-run `npm run pack` after any change under `_source/`.
 
-> Until the release workflow exists, `system.json` points `download` at a branch archive, which carries no compiled packs. Installing straight from Foundry therefore currently needs the local build step as well.
-
 ### Authoring
 
 1. `npm run unpack` — write the compiled packs back into `_source/` so the two agree

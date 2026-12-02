@@ -119,8 +119,8 @@
     }
   ],
   "socket": false,
-  "manifest": "https://raw.githubusercontent.com/Gensyll/mofan-vtt/master/system.json",
-  "download": "https://github.com/Gensyll/mofan-vtt/archive/refs/heads/master.zip",
+  "manifest": "https://github.com/Gensyll/mofan-vtt/releases/latest/download/system.json",
+  "download": "https://github.com/Gensyll/mofan-vtt/releases/latest/download/mofan-vtt.zip",
   "background": "systems/mofan-vtt/assets/anvil-impact.png",
   "grid": {
     "type": 1,
