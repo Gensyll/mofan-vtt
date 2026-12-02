@@ -8,6 +8,15 @@ Requires Foundry VTT 12.328 or later. Verified against 13.351.
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-01
+
+### Fixed
+
+- **The changelog shown inside the installed system was the template's boilerplate.** It
+  reported version 1.2.0 and claimed Foundry v10 support, neither of which was ever true.
+  The shipped `CHANGELOG.md` now describes this system and carries the actual 0.3.0 release
+  notes.
+
 ## [0.3.0] — 2026-12-01
 
 First tagged release, and the first built by the release pipeline — so the compendium
