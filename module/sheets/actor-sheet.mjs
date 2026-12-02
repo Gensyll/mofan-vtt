@@ -131,10 +131,13 @@ export class MofanActorSheet extends api.HandlebarsApplicationMixin(
       systemFields: this.document.system.schema.fields,
       isCharacter: this.actor.type === 'character',
       disciplinePoints: getDisciplinePoints(this.actor),
-      healthBase: this.actor.system.health?.base ?? CONFIG.MOFAN.healthBase,
-      healthSpeciesBonus: this.actor.system.health?.speciesBonus ?? 0,
-      healthFortitude: this.actor.system.health?.fortitude ?? 0,
-      healthDisciplineBonus: this.actor.system.health?.disciplineBonus ?? 0,
+      // These are declared schema fields now (§5.3), always computed in
+      // prepareDerivedData, so there is nothing to fall back from — a `?? 0` here
+      // would only hide a computation that never ran.
+      healthBase: this.actor.system.health.base,
+      healthSpeciesBonus: this.actor.system.health.speciesBonus,
+      healthFortitude: this.actor.system.health.fortitude,
+      healthDisciplineBonus: this.actor.system.health.disciplineBonus,
     };
 
     const ownedSpecies = getOwnedSpecies(this.actor);
