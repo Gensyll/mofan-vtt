@@ -396,12 +396,14 @@ export class MofanActorSheet extends api.HandlebarsApplicationMixin(
   }
 
   #bindSkillTrainingContextMenu() {
-    if (this.#skillTrainingContextBound || !this.element) return;
-    this.element.addEventListener(
-      'contextmenu',
-      this.#onSkillTrainingContextMenu.bind(this)
-    );
-    this.#skillTrainingContextBound = true;
+    const el = this.element;
+    // Foundry swaps the application element on render, so a one-shot boolean guard
+    // leaves the listener behind on a detached node and right-click silently dies
+    // after the first re-render. Track the element itself instead: a replacement
+    // gets bound, a reused one is left alone.
+    if (!el || this.#skillTrainingContextElements.has(el)) return;
+    this.#skillTrainingContextElements.add(el);
+    el.addEventListener('contextmenu', this.#onSkillTrainingContextMenuBound);
   }
 
   /**
@@ -411,7 +413,11 @@ export class MofanActorSheet extends api.HandlebarsApplicationMixin(
   #onSkillTrainingContextMenu(event) {
     const target = event.target.closest('[data-action="cycleSkillTraining"]');
     if (!target || !this.element.contains(target)) return;
-    MofanActorSheet._cycleSkillTraining.call(this, event, target);
+    event.preventDefault();
+    // Pass the direction explicitly. This listener only ever fires for a right-click,
+    // so deriving it from event.button adds an assumption for no benefit — and a
+    // contextmenu event whose button reads 0 would advance instead of reduce.
+    MofanActorSheet._cycleSkillTraining.call(this, event, target, -1);
   }
 
   /**************
@@ -569,14 +575,17 @@ export class MofanActorSheet extends api.HandlebarsApplicationMixin(
    * @this MofanActorSheet
    * @param {PointerEvent} event
    * @param {HTMLElement} target
+   * @param {-1|null} [direction]  Explicit step; -1 from the contextmenu path.
    */
-  static async _cycleSkillTraining(event, target) {
+  static async _cycleSkillTraining(event, target, direction = null) {
     event.preventDefault();
     if (!this.isEditable) return;
     const skill = target.dataset.skill;
     if (!skill || !(skill in this.actor.system.skills)) return;
     const current = this.actor.system.skills[skill].training ?? 0;
-    const delta = event.button === 2 ? -1 : 1;
+    // Clicks fall back to the button check; the right-click path states its direction
+    // outright so it cannot be mistaken for an advance.
+    const delta = direction ?? (event.button === 2 ? -1 : 1);
     const next = adjustSkillTraining(current, delta);
     if (next === current) return;
     await this.actor.update({
@@ -1138,8 +1147,12 @@ export class MofanActorSheet extends api.HandlebarsApplicationMixin(
   /** Cached skills-column height used as part of the vertical resize minimum. */
   #skillsMinHeight = 0;
 
-  /** True after the right-click training listener is attached to this window. */
-  #skillTrainingContextBound = false;
+  /** Elements that already carry the right-click training listener. */
+  #skillTrainingContextElements = new WeakSet();
+
+  /** Stable handler reference so the listener can be attached per element. */
+  #onSkillTrainingContextMenuBound = (event) =>
+    this.#onSkillTrainingContextMenu(event);
 
   /**
    * Create drag-and-drop workflow handlers for this Application
