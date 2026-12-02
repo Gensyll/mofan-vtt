@@ -100,6 +100,16 @@ export function checkDisciplinePrerequisites(actor, discipline) {
 }
 
 /**
+ * Index fields used to decide whether a pack entry is a candidate for this
+ * discipline, so the sync does not have to materialise every Feature document.
+ */
+const FEATURE_INDEX_FIELDS = [
+  'system.parentDiscipline',
+  'system.homebrew',
+  'system.unlockLevel',
+];
+
+/**
  * Collect world/compendium feature templates linked to a discipline source UUID.
  * @param {string} sourceUuid
  * @returns {Promise<Item[]>}
@@ -118,11 +128,21 @@ export async function findFeaturesForDiscipline(sourceUuid) {
 
   // Compendium first: the packed copy is canonical and its uuid is stable across
   // worlds, so a world copy is the one that gets skipped below.
+  //
+  // Read the pack index rather than every document. This runs on every level change,
+  // and `getDocuments()` deserialises the whole pack each time; the index needs one
+  // pass and is cached by the pack, and only the entries that actually belong to this
+  // discipline are materialised.
   for (const pack of game.packs) {
     if (pack.documentName !== 'Item') continue;
     try {
-      const docs = await pack.getDocuments();
-      for (const item of docs) collect(item, fromPacks);
+      const index = await pack.getIndex({ fields: FEATURE_INDEX_FIELDS });
+      for (const entry of index) {
+        if (entry.type !== 'feature') continue;
+        if (entry.system?.parentDiscipline !== sourceUuid) continue;
+        const item = await pack.getDocument(entry._id);
+        if (item) collect(item, fromPacks);
+      }
     } catch (err) {
       console.warn(
         'mofan-vtt | Failed to load pack for feature sync',
