@@ -294,9 +294,16 @@ export async function onWeaponCardAction(event) {
  * @param {HTMLElement|JQuery} html
  */
 export function onRenderWeaponChatCard(_message, html) {
+  if (!html) return;
   const root = html instanceof HTMLElement ? html : html[0];
   if (!root) return;
   root.querySelectorAll('[data-mofan-weapon-action]').forEach((button) => {
+    // This handler is registered on BOTH renderChatMessageHTML (v13) and the legacy
+    // renderChatMessage hook, because the system supports both. On a client that fires
+    // both for one message, the same button would collect two listeners and a single
+    // click would open two roll dialogs — so bind once and mark it.
+    if (button.dataset.mofanBound) return;
+    button.dataset.mofanBound = 'true';
     button.addEventListener('click', onWeaponCardAction);
   });
 }
