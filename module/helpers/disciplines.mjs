@@ -213,6 +213,9 @@ export async function syncActorDisciplineFeatures(actor, disciplineItem) {
     if (!exists) toCreate.push(featureDataFromTemplate(template));
   }
 
+  // Keeps owned features that have no sourceUuid: those were created on the actor
+  // rather than synced, so they belong to the user. Innate features are the opposite
+  // case and are cleaned up — see syncActorSpeciesFeatures.
   const toDelete = ownedFeatures
     .filter((owned) => {
       if (!owned.system.sourceUuid) return false;
