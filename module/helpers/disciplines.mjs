@@ -107,24 +107,22 @@ export function checkDisciplinePrerequisites(actor, discipline) {
 export async function findFeaturesForDiscipline(sourceUuid) {
   if (!sourceUuid) return [];
 
-  const results = [];
-  const seen = new Set();
+  const fromPacks = [];
+  const fromWorld = [];
 
-  const consider = (item) => {
+  const collect = (item, bucket) => {
     if (!item || item.type !== 'feature') return;
     if (item.system?.parentDiscipline !== sourceUuid) return;
-    if (seen.has(item.uuid)) return;
-    seen.add(item.uuid);
-    results.push(item);
+    bucket.push(item);
   };
 
-  for (const item of game.items) consider(item);
-
+  // Compendium first: the packed copy is canonical and its uuid is stable across
+  // worlds, so a world copy is the one that gets skipped below.
   for (const pack of game.packs) {
     if (pack.documentName !== 'Item') continue;
     try {
       const docs = await pack.getDocuments();
-      for (const item of docs) consider(item);
+      for (const item of docs) collect(item, fromPacks);
     } catch (err) {
       console.warn(
         'mofan-vtt | Failed to load pack for feature sync',
@@ -133,6 +131,32 @@ export async function findFeaturesForDiscipline(sourceUuid) {
       );
     }
   }
+
+  for (const item of game.items) collect(item, fromWorld);
+
+  // The compendium is the catalog. Once it covers a discipline, a world Item is only
+  // a template if its author marked it homebrew — otherwise every sidebar duplicate of
+  // a published feature would sync onto the actor as a second, separate feature.
+  // A discipline with no compendium features falls back to the world entirely, so
+  // homebrew disciplines keep working.
+  const worldForDiscipline = fromPacks.length
+    ? fromWorld.filter((item) => item.system?.homebrew === true)
+    : fromWorld;
+
+  // One logical feature can still arrive twice (a pack copy and a world copy of it).
+  // Dedupe on the whole identity set, not just `uuid`.
+  const results = [];
+  const seen = new Set();
+
+  const add = (item) => {
+    const identities = getItemIdentityUuids(item);
+    if ([...identities].some((uuid) => seen.has(uuid))) return;
+    for (const uuid of identities) seen.add(uuid);
+    results.push(item);
+  };
+
+  for (const item of fromPacks) add(item);
+  for (const item of worldForDiscipline) add(item);
 
   return results;
 }
@@ -189,6 +213,9 @@ export async function syncActorDisciplineFeatures(actor, disciplineItem) {
     if (!exists) toCreate.push(featureDataFromTemplate(template));
   }
 
+  // Keeps owned features that have no sourceUuid: those were created on the actor
+  // rather than synced, so they belong to the user. Innate features are the opposite
+  // case and are cleaned up — see syncActorSpeciesFeatures.
   const toDelete = ownedFeatures
     .filter((owned) => {
       if (!owned.system.sourceUuid) return false;

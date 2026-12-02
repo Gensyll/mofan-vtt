@@ -108,6 +108,13 @@ export async function syncActorSpeciesFeatures(actor, speciesItem) {
     if (!exists) toCreate.push(innateFeatureDataFromTemplate(template));
   }
 
+  // Deliberately deletes innate Features that have no sourceUuid. An innate Feature
+  // only exists through a species, so one on an actor without a source is an invalid
+  // state rather than user content — and _onDropItemCreate refuses to drop innate
+  // Features onto an actor at all, so the sync is their only creator.
+  //
+  // Disciplines do the opposite: a per-actor feature is legitimate there, so
+  // syncActorDisciplineFeatures keeps owner-less items. The divergence is intentional.
   const toDelete = owned
     .filter((item) => {
       const source = item.system.sourceUuid;

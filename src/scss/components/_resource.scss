@@ -1,3 +1,6 @@
+@use '../utils/colors' as *;
+
+@mixin mofan-resource {
 .resource-label {
   font-weight: bold;
 }
@@ -270,4 +273,6 @@ span.skill-training {
       text-align: center;
     }
   }
+}
+
 }

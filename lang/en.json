@@ -142,6 +142,7 @@
           "traits": {"label": "Traits"},
           "apCost": {"label": "AP Cost"},
           "unlockLevel": {"label": "Unlock Level"},
+          "homebrew": {"label": "Homebrew", "hint": "Marks this as a deliberate addition to a published discipline. World copies of published features are ignored unless this is ticked."},
           "sourceUuid": {"label": "Source UUID"}
         },
         "ParentDrop": "Drop a Discipline here to set the parent",

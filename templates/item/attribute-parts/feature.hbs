@@ -25,6 +25,19 @@
         </a>
       {{/if}}
     </div>
+    <label
+      class='homebrew-toggle'
+      title='{{localize "MOFAN.Item.Feature.FIELDS.homebrew.hint"}}'
+    >
+      <input
+        type='checkbox'
+        name='system.homebrew'
+        {{checked system.homebrew}}
+        {{#unless editable}}disabled{{/unless}}
+      />
+      {{localize 'MOFAN.Item.Feature.FIELDS.homebrew.label'}}
+    </label>
+
     <input type='hidden' name='system.parentDiscipline' value='{{system.parentDiscipline}}' />
   </fieldset>
 

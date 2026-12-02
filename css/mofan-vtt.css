@@ -840,6 +840,17 @@
   align-items: center;
   gap: 8px;
 }
+.mofan-vtt .homebrew-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.mofan-vtt .homebrew-toggle input[type=checkbox] {
+  margin: 0;
+}
 .mofan-vtt .document-name-row {
   display: flex;
   flex-direction: row;
