@@ -32,6 +32,13 @@ export class MofanActor extends Actor {
    * is queried and has a roll executed directly from it).
    */
   prepareDerivedData() {
+    // Core currently invokes the TypeDataModel's own prepareDerivedData independently
+    // of this override, which is why omitting super was survivable. Call it anyway so
+    // this override stays correct if that relationship ever changes. Ordering is
+    // load-bearing (audit §5.2): health.max is derived here from abilities.for.value,
+    // so verify health.max and the ability modifiers together, not in isolation.
+    super.prepareDerivedData();
+
     const healthBase = CONFIG.MOFAN.healthBase ?? 10;
     const speciesBonus = getSpeciesHpBonus(this);
     // Read the prepared value, not `_source`. Active Effects are applied during
