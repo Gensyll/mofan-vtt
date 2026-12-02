@@ -1,0 +1,87 @@
+name: Release
+
+on:
+  push:
+    tags: ['release-*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to release, e.g. release-0.3.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'      # match the local toolchain; sass is pinned by the lockfile
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Build CSS
+        run: npm run build
+
+      - name: Fail if the committed CSS is stale
+        run: git diff --exit-code -- css/
+
+      - name: Validate pack references
+        run: npm run validate
+
+      - name: Build compendium packs
+        run: npm run pack
+
+      - name: Derive version from tag
+        id: version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          VERSION="${TAG#release-}"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag '$TAG' does not yield a semver version (got '$VERSION')"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Stamp version, manifest and download into system.json
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = 'system.json';
+          const sys = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const repo = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}`;
+          sys.version  = process.env.VERSION;
+          sys.manifest = `${repo}/releases/latest/download/system.json`;
+          sys.download = `${repo}/releases/latest/download/mofan-vtt.zip`;
+          fs.writeFileSync(path, JSON.stringify(sys, null, 2) + '\n');
+          NODE
+
+      - name: Assemble the release tree
+        run: |
+          mkdir -p dist
+          cp -r system.json module templates css lang packs assets lib dist/
+          cp README.md CHANGELOG.md LICENSE.txt dist/
+          # _source/ is authoring material; Foundry never reads it
+          find dist/packs -type d -name _source -prune -exec rm -rf {} +
+
+      - name: Zip
+        run: |
+          cd dist
+          zip -qr ../mofan-vtt.zip .
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: ${{ steps.version.outputs.version }}
+          files: |
+            mofan-vtt.zip
+            dist/system.json
+          fail_on_unmatched_files: true
