@@ -333,6 +333,21 @@
   gap: 8px;
 }
 
+// Sits inside the Parent Discipline fieldset: it qualifies that relationship rather
+// than floating as a lone checkbox in the resources grid below.
+.homebrew-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+
+  input[type='checkbox'] {
+    margin: 0;
+  }
+}
+
 .document-name-row {
   display: flex;
   flex-direction: row;
