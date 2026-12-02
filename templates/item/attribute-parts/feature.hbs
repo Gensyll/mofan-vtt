@@ -51,6 +51,16 @@
         {{#unless editable}}disabled{{/unless}}
       />
     </div>
+    <div class='resource'>
+      <label class='resource-label'>{{localize 'MOFAN.Item.Feature.FIELDS.homebrew.label'}}</label>
+      <input
+        type='checkbox'
+        name='system.homebrew'
+        {{checked system.homebrew}}
+        {{#unless editable}}disabled{{/unless}}
+      />
+      <p class='hint'>{{localize 'MOFAN.Item.Feature.FIELDS.homebrew.hint'}}</p>
+    </div>
   </div>
 
   <fieldset class='trait-list'>

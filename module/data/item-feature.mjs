@@ -18,6 +18,11 @@ export default class MofanFeature extends MofanFeatureBase {
       initial: '',
     });
 
+    // Marks a world Item as an intentional addition to a discipline that already has
+    // compendium features. Without it, world copies of published features would sync
+    // onto actors as duplicates. See findFeaturesForDiscipline().
+    schema.homebrew = new fields.BooleanField({ initial: false });
+
     schema.unlockLevel = new fields.NumberField({
       required: true,
       nullable: false,
